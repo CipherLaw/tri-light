@@ -19,11 +19,11 @@ Pick one.
 
 **Copy the files.** Take `tri-light.js` and `tri-light.css` from a [tagged release](https://github.com/CipherLaw/tri-light/tags) and serve them from your own site. This is the safest choice, since nothing outside your site can change them.
 
-**From a CDN.** These lines load version 1.1.0 from jsDelivr. The `integrity` hashes make the browser refuse the files if they are ever different from this release.
+**From a CDN.** These lines load version 1.2.0 from jsDelivr. The `integrity` hashes make the browser refuse the files if they are ever different from this release.
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/CipherLaw/tri-light@v1.1.0/tri-light.js" integrity="sha384-UkfTc6yxoqhzVbY7qpsGDO2scoXgkKfh065A6UaOIvHfX12Rr8MWMgxOAG7HY+Ng" crossorigin="anonymous"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/CipherLaw/tri-light@v1.1.0/tri-light.css" integrity="sha384-PsYjnOgl1hpMCZ6MfkghEpKmb3DFfo9bb4YydGouVlS4GZKwcUPWmtPlv8smX9DQ" crossorigin="anonymous" />
+<script src="https://cdn.jsdelivr.net/gh/CipherLaw/tri-light@v1.2.0/tri-light.js" integrity="sha384-G/s0RrDMbq79lNNUPih0m1/HjDViOxzTmmRmpsEwvMJjNFQguqo8k2JRRu1oN7il" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/CipherLaw/tri-light@v1.2.0/tri-light.css" integrity="sha384-GMgAEhArcLFoJMVNx+/a3YPXO/AowB3mw6zJ71FhMePTQ17y7UMA385k1gktRy/d" crossorigin="anonymous" />
 ```
 
 **With npm.** `npm install tri-light`, then copy or bundle `node_modules/tri-light/tri-light.js` and `tri-light.css`. TypeScript types are included. The script still belongs in `<head>` as a plain script, so it runs before first paint; importing it into a bundle that loads later brings back the flash it is there to prevent.
@@ -95,6 +95,18 @@ The buttons read four variables. Left unset, they use the browser's own colors f
 }
 ```
 
+### Size, spacing and border
+
+The buttons are 30 pixels across with 16 pixel icons, larger on touch screens and phones. To choose your own, set `--tl-size`, `--tl-icon` and `--tl-gap`. `--tl-border` sets the border color at rest.
+
+```css
+.tri-light { --tl-size: 36px; --tl-icon: 18px; --tl-gap: 10px; --tl-border: var(--line); }
+```
+
+### Fewer buttons
+
+If your site has no high contrast colors, write the buttons out yourself (see below) and leave out the contrast button. To keep all the theme buttons showing on the narrowest screens, add `data-fold="off"` to the element.
+
 ## Options
 
 Options are `data-` attributes on the script tag.
@@ -154,7 +166,7 @@ triLight.get();              // { choice: 'system', theme: 'dark', contrast: 'no
 triLight.set('dark');        // 'system', 'light' or 'dark'
 triLight.setContrast(true);  // true or false; null goes back to following the device
 triLight.mount();            // fill any <div data-tri-light> added after the page loaded
-triLight.version;            // '1.1.0'
+triLight.version;            // '1.2.0'
 
 // Redraw anything that does not follow CSS on its own, such as a chart or a map.
 const stop = triLight.onChange((now) => {
@@ -187,7 +199,7 @@ tri-light adds no inline styles and loads nothing from the network, so it works 
 
 ## Releases
 
-Releases are tagged (`v1.0.0`, `v1.1.0` and so on) and `triLight.version` reports the one in use. Copy the files from a tag, or pin a tag or commit if you fetch them in a build. Do not load them from this repository at run time.
+Releases are tagged (`v1.0.0`, `v1.2.0` and so on) and `triLight.version` reports the one in use. Copy the files from a tag, or pin a tag or commit if you fetch them in a build. Do not load them from this repository at run time.
 
 ## Checks
 

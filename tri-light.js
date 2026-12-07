@@ -4,7 +4,7 @@
 
   // Loaded twice (for example once inline and once from a file): the first copy stays in charge.
   if (window.triLight) return;
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
 
   // Load this file with a plain <script src> in <head>, with no "defer" or "async", so the theme is set
   // before the first paint and a dark page never flashes light.
@@ -265,7 +265,9 @@
     var next = pressed.getAttribute('data-choice');
     if (!next) return;
     // On the narrowest screens only the selected theme button shows, so pressing it moves to the next one.
-    if (next === choice && narrowQuery.matches) next = NEXT[next];
+    var holder = pressed.closest('.tri-light');
+    var folds = !holder || holder.getAttribute('data-fold') !== 'off';
+    if (next === choice && folds && narrowQuery.matches) next = NEXT[next];
     setChoice(next, 'user');
   });
 

@@ -242,6 +242,25 @@ function ratio(a, b) {
   assert.strictEqual(await page.evaluate(() => window.fades), 0);
   await ctx.close();
 
+  // Sizes and border can be set by variable, and data-fold="off" keeps all the buttons on narrow screens.
+  ctx = await browser.newContext({ colorScheme: 'light', viewport: { width: 320, height: 600 } });
+  page = await ctx.newPage();
+  await page.goto(url);
+  await page.evaluate(() => {
+    const el = document.querySelector('.tri-light');
+    el.setAttribute('data-fold', 'off');
+    el.style.cssText = '--tl-size: 44px; --tl-icon: 20px; --tl-gap: 12px; --tl-border: rgb(1, 2, 3)';
+  });
+  assert.strictEqual(await page.locator('.tri-light button:visible').count(), 4);
+  assert.strictEqual(await page.evaluate(() => {
+    const b = document.querySelector('.tri-light button[data-choice="dark"]');
+    const c = getComputedStyle(b);
+    return [c.width, getComputedStyle(b.querySelector('svg')).width, getComputedStyle(b.parentNode).columnGap, c.borderTopColor].join(' ');
+  }), '44px 20px 12px rgb(1, 2, 3)');
+  await page.click('.tri-light button[data-choice="system"]');
+  assert.strictEqual(await attrs(page), 'light system null', 'with folding off, pressing the selected button does not cycle');
+  await ctx.close();
+
   // The copy-and-paste CDN lines in the README carry the hashes of the files as they are now.
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
   for (const name of ['tri-light.js', 'tri-light.css']) {

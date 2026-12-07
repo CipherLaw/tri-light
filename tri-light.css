@@ -5,6 +5,8 @@
      --tl-bg      the icon color on the selected button (normally your page background)
      --tl-muted   icon color at rest
      --tl-accent  the keyboard focus ring
+     --tl-border  the border at rest (normally worked out from --tl-muted and --tl-bg)
+     --tl-size, --tl-icon, --tl-gap   button size, icon size and spacing
    Left unset, they fall back to the browser's own colors for the current theme. */
 
 /* Tell the browser which theme is showing, so form controls, scrollbars and system colors match. */
@@ -17,18 +19,22 @@
   --tl-bg-used: var(--tl-bg, Canvas);
   --tl-muted-used: var(--tl-muted, GrayText);
   --tl-accent-used: var(--tl-accent, Highlight);
+  /* Sizes. The defaults below change with the screen; set --tl-size, --tl-icon or --tl-gap to choose your own. */
+  --tl-size-default: 30px;
+  --tl-icon-default: 16px;
+  --tl-gap-default: 8px;
   display: inline-flex;
-  gap: 8px;
+  gap: var(--tl-gap, var(--tl-gap-default));
   flex: none;
 }
 .tri-light button {
-  width: 30px;
-  height: 30px;
+  width: var(--tl-size, var(--tl-size-default));
+  height: var(--tl-size, var(--tl-size-default));
   display: grid;
   place-items: center;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid var(--tl-muted-used);
+  border: 1px solid var(--tl-border, var(--tl-muted-used));
   background: transparent;
   color: var(--tl-muted-used);
   cursor: pointer;
@@ -37,9 +43,9 @@
 /* Softer at rest where the browser can mix colors; older browsers keep the plain colors above. */
 @supports (color: color-mix(in srgb, red 50%, blue)) {
   .tri-light { --tl-muted-used: var(--tl-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
-  .tri-light button { border-color: color-mix(in srgb, var(--tl-muted-used) 70%, var(--tl-bg-used)); }
+  .tri-light button { border-color: var(--tl-border, color-mix(in srgb, var(--tl-muted-used) 70%, var(--tl-bg-used))); }
 }
-.tri-light button svg { width: 16px; height: 16px; }
+.tri-light button svg { width: var(--tl-icon, var(--tl-icon-default)); height: var(--tl-icon, var(--tl-icon-default)); }
 .tri-light button:hover { border-color: var(--tl-ink-used); color: var(--tl-ink-used); }
 /* The selected look is read from the attributes the script sets on <html>, so it is right from the
    first paint, before the buttons themselves have been wired up. */
@@ -58,26 +64,22 @@
 
 /* Larger targets on touch screens. */
 @media (pointer: coarse) {
-  .tri-light button { width: 40px; height: 40px; }
-  .tri-light button svg { width: 18px; height: 18px; }
+  .tri-light { --tl-size-default: 40px; --tl-icon-default: 18px; }
 }
 /* Phones: smaller and closer together. */
 @media (max-width: 520px) {
-  .tri-light { gap: 6px; }
-  .tri-light button { width: 36px; height: 36px; }
-  .tri-light button svg { width: 17px; height: 17px; }
+  .tri-light { --tl-size-default: 36px; --tl-icon-default: 17px; --tl-gap-default: 6px; }
 }
 @media (max-width: 380px) {
-  .tri-light { gap: 4px; }
-  .tri-light button { width: 32px; height: 32px; }
-  .tri-light button svg { width: 16px; height: 16px; }
+  .tri-light { --tl-size-default: 32px; --tl-icon-default: 16px; --tl-gap-default: 4px; }
 }
 /* The narrowest phones: one button for device, light or dark, which cycles when pressed, plus high
-   contrast. If you change this width, set the same number in data-cycle-below on the script tag. */
+   contrast. If you change this width, set the same number in data-cycle-below on the script tag.
+   data-fold="off" on the element keeps all the buttons showing. */
 @media (max-width: 340px) {
-  :root[data-theme-choice="system"] .tri-light button[data-choice]:not([data-choice="system"]),
-  :root[data-theme-choice="light"] .tri-light button[data-choice]:not([data-choice="light"]),
-  :root[data-theme-choice="dark"] .tri-light button[data-choice]:not([data-choice="dark"]) { display: none; }
+  :root[data-theme-choice="system"] .tri-light:not([data-fold="off"]) button[data-choice]:not([data-choice="system"]),
+  :root[data-theme-choice="light"] .tri-light:not([data-fold="off"]) button[data-choice]:not([data-choice="light"]),
+  :root[data-theme-choice="dark"] .tri-light:not([data-fold="off"]) button[data-choice]:not([data-choice="dark"]) { display: none; }
 }
 /* Windows contrast themes replace page colors, so mark the selected buttons with the system's own. */
 @media (forced-colors: active) {
