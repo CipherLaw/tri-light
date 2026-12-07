@@ -1,6 +1,6 @@
 {
   "name": "tri-light",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A theme switch that follows the device, with light, dark and high contrast.",
   "license": "MIT",
   "repository": "github:CipherLaw/tri-light",

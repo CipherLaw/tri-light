@@ -133,7 +133,7 @@ triLight.get();              // { choice: 'system', theme: 'dark', contrast: 'no
 triLight.set('dark');        // 'system', 'light' or 'dark'
 triLight.setContrast(true);  // true or false; null goes back to following the device
 triLight.mount();            // fill any <div data-tri-light> added after the page loaded
-triLight.version;            // '1.0.0'
+triLight.version;            // '1.0.1'
 
 document.addEventListener('tri-light:change', (event) => {
   console.log(event.detail); // same shape as triLight.get()

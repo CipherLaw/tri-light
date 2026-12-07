@@ -4,7 +4,7 @@
 
   // Loaded twice (for example once inline and once from a file): the first copy stays in charge.
   if (window.triLight) return;
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
 
   // Load this file with a plain <script src> in <head>, with no "defer" or "async", so the theme is set
   // before the first paint and a dark page never flashes light.
