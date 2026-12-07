@@ -84,10 +84,11 @@ function ratio(a, b) {
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(__dirname, 'shot-light-contrast.png') });
 
-  // A new tab forgets the pick.
+  // The demo has data-sync="tabs", so a new tab starts out matching the open one. Without it a new
+  // tab starts from the device setting.
   const page2 = await ctx.newPage();
   await page2.goto(url);
-  assert.strictEqual(await attrs(page2), 'light system null');
+  assert.strictEqual(await attrs(page2), 'light light more');
   await ctx.close();
 
   // A device that asks for more contrast starts in high contrast; a pick turns it off.
@@ -207,6 +208,12 @@ function ratio(a, b) {
   assert.strictEqual(await attrs(twin), 'dark dark more');
   assert.strictEqual(await pressed(twin), 'dark,contrast');
   assert.strictEqual(await twin.evaluate(() => sessionStorage.getItem('features-theme') + ' ' + sessionStorage.getItem('features-contrast')), 'dark more');
+  // A tab opened afterwards starts out matching the open tabs.
+  const late = await ctx.newPage();
+  await late.goto(features);
+  assert.strictEqual(await attrs(late), 'dark dark more');
+  assert.strictEqual(await late.evaluate(() => sessionStorage.getItem('features-theme')), 'dark');
+  await late.close();
   // Events say what caused them, and onChange can be switched off.
   await page.evaluate(() => {
     window.heard = 0;

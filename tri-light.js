@@ -4,7 +4,7 @@
 
   // Loaded twice (for example once inline and once from a file): the first copy stays in charge.
   if (window.triLight) return;
-  var VERSION = '1.2.0';
+  var VERSION = '1.2.1';
 
   // Load this file with a plain <script src> in <head>, with no "defer" or "async", so the theme is set
   // before the first paint and a dark page never flashes light.
@@ -165,13 +165,19 @@
   }
 
   // data-sync="tabs": a pick in one tab reaches the other open tabs of the site, even though each tab
-  // keeps its own pick. (With data-storage="local" the tabs already share one pick.)
+  // keeps its own pick. A tab opened later asks the open tabs for their pick, so it starts out matching
+  // them. (With data-storage="local" the tabs already share one pick.)
   var channel = null;
   try {
     if (opts.sync === 'tabs' && opts.storage !== 'local' && window.BroadcastChannel) {
       channel = new BroadcastChannel(prefix + '-sync');
       channel.onmessage = function (event) {
         var data = event.data || {};
+        if (data.ask === true) {
+          // A tab that just opened wants to know. Only a tab with a pick answers.
+          if (choice !== 'system' || contrastChoice !== null) share();
+          return;
+        }
         if (data.choice !== 'light' && data.choice !== 'dark' && data.choice !== 'system') return;
         if (data.contrast !== 'more' && data.contrast !== 'normal' && data.contrast !== null) return;
         choice = data.choice;
@@ -180,6 +186,7 @@
         write(CONTRAST_KEY, contrastChoice);
         commit('tabs');
       };
+      if (choice === 'system' && contrastChoice === null) channel.postMessage({ ask: true });
     }
   } catch (e) {
     channel = null;

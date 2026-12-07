@@ -19,11 +19,11 @@ Pick one.
 
 **Copy the files.** Take `tri-light.js` and `tri-light.css` from a [tagged release](https://github.com/CipherLaw/tri-light/tags) and serve them from your own site. This is the safest choice, since nothing outside your site can change them.
 
-**From a CDN.** These lines load version 1.2.0 from jsDelivr. The `integrity` hashes make the browser refuse the files if they are ever different from this release.
+**From a CDN.** These lines load version 1.2.1 from jsDelivr. The `integrity` hashes make the browser refuse the files if they are ever different from this release.
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/CipherLaw/tri-light@v1.2.0/tri-light.js" integrity="sha384-G/s0RrDMbq79lNNUPih0m1/HjDViOxzTmmRmpsEwvMJjNFQguqo8k2JRRu1oN7il" crossorigin="anonymous"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/CipherLaw/tri-light@v1.2.0/tri-light.css" integrity="sha384-GMgAEhArcLFoJMVNx+/a3YPXO/AowB3mw6zJ71FhMePTQ17y7UMA385k1gktRy/d" crossorigin="anonymous" />
+<script src="https://cdn.jsdelivr.net/gh/CipherLaw/tri-light@v1.2.1/tri-light.js" integrity="sha384-HH9mquUhuwbYK3RWIrdGEgWaSG3ToCVAu9R/+pinFJMP7HEryfcxrUFvg8638AeU" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/CipherLaw/tri-light@v1.2.1/tri-light.css" integrity="sha384-GMgAEhArcLFoJMVNx+/a3YPXO/AowB3mw6zJ71FhMePTQ17y7UMA385k1gktRy/d" crossorigin="anonymous" />
 ```
 
 **With npm.** `npm install tri-light`, then copy or bundle `node_modules/tri-light/tri-light.js` and `tri-light.css`. TypeScript types are included. The script still belongs in `<head>` as a plain script, so it runs before first paint; importing it into a bundle that loads later brings back the flash it is there to prevent.
@@ -118,7 +118,7 @@ Options are `data-` attributes on the script tag.
 | `data-color-light`, `data-color-dark` | none | Colors for `<meta name="theme-color">`, which tints the browser's bars on phones. |
 | `data-color-light-contrast`, `data-color-dark-contrast` | none | The same, for high contrast. |
 | `data-transition` | none | `fade` cross-fades the page for a quarter of a second or less when the visitor changes the look. It uses the browser's View Transitions, does nothing in browsers without them, and is skipped for visitors who ask for reduced motion. |
-| `data-sync` | none | `tabs` makes a pick in one tab reach the other open tabs of your site. Not needed with `data-storage="local"`, where tabs already share one pick. |
+| `data-sync` | none | `tabs` makes a pick in one tab reach the other open tabs of your site. A tab opened afterwards starts out matching them. Not needed with `data-storage="local"`, where tabs already share one pick. |
 | `data-shortcut-theme` | none | A key, such as `t`, that steps through device, light and dark. |
 | `data-shortcut-contrast` | none | A key, such as `c`, that switches high contrast. |
 | `data-cycle-below` | `340` | Width in pixels at or below which the three theme buttons fold into one. If you change it, change the matching media query at the bottom of `tri-light.css` too. |
@@ -166,7 +166,7 @@ triLight.get();              // { choice: 'system', theme: 'dark', contrast: 'no
 triLight.set('dark');        // 'system', 'light' or 'dark'
 triLight.setContrast(true);  // true or false; null goes back to following the device
 triLight.mount();            // fill any <div data-tri-light> added after the page loaded
-triLight.version;            // '1.2.0'
+triLight.version;            // '1.2.1'
 
 // Redraw anything that does not follow CSS on its own, such as a chart or a map.
 const stop = triLight.onChange((now) => {
@@ -199,7 +199,7 @@ tri-light adds no inline styles and loads nothing from the network, so it works 
 
 ## Releases
 
-Releases are tagged (`v1.0.0`, `v1.2.0` and so on) and `triLight.version` reports the one in use. Copy the files from a tag, or pin a tag or commit if you fetch them in a build. Do not load them from this repository at run time.
+Releases are tagged (`v1.0.0`, `v1.2.1` and so on) and `triLight.version` reports the one in use. Copy the files from a tag, or pin a tag or commit if you fetch them in a build. Do not load them from this repository at run time.
 
 ## Checks
 

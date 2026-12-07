@@ -1,6 +1,6 @@
 {
   "name": "tri-light",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A theme switch that follows the device, with light, dark and high contrast.",
   "keywords": ["dark mode", "theme", "theme switcher", "high contrast", "prefers-color-scheme", "prefers-contrast", "accessibility", "a11y"],
   "license": "MIT",
