@@ -1,0 +1,16 @@
+{
+  "name": "tri-light",
+  "version": "1.0.0",
+  "description": "A theme switch that follows the device, with light, dark and high contrast.",
+  "license": "MIT",
+  "repository": "github:CipherLaw/tri-light",
+  "main": "tri-light.js",
+  "style": "tri-light.css",
+  "files": ["tri-light.js", "tri-light.css", "tri-light.html"],
+  "scripts": {
+    "test": "node test/check.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}

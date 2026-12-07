@@ -2,6 +2,7 @@
 const { chromium } = require('playwright');
 const path = require('path');
 const assert = require('assert');
+const fs = require('fs');
 
 const url = 'file://' + path.join(__dirname, '..', 'index.html');
 const attrs = async (page) => {
@@ -104,10 +105,70 @@ function ratio(a, b) {
   const visible = () => page.locator('.tri-light button:visible').count();
   assert.strictEqual(await visible(), 2);
   for (const want of ['light', 'dark', 'system']) {
-    await page.click('.tri-light button[data-choice][aria-pressed="true"]');
+    await page.click('.tri-light button[data-choice]:visible');
     assert.strictEqual(await pressed(page), want);
     assert.strictEqual(await visible(), 2);
   }
+  await ctx.close();
+
+  // tri-light.html, the written-out buttons, matches what the script builds.
+  ctx = await browser.newContext({ colorScheme: 'dark', viewport: { width: 900, height: 700 } });
+  page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(url);
+  const strip = (html) => html.replace(/aria-pressed="(true|false)"/g, '').replace(/\s+/g, ' ').replace(/> </g, '><').trim();
+  const built = await page.evaluate(() => document.querySelector('[data-tri-light]').innerHTML);
+  const written = fs.readFileSync(path.join(__dirname, '..', 'tri-light.html'), 'utf8');
+  assert.ok(strip(written).includes(strip(built)), 'tri-light.html is out of step with tri-light.js');
+
+  // Written-out buttons are left as they are, and look selected before the script has touched them.
+  const fixture = 'file://' + path.join(__dirname, 'fixtures', 'static-local.html');
+  await page.goto(fixture);
+  assert.strictEqual(await page.locator('.tri-light button').count(), 4);
+  assert.strictEqual(await attrs(page), 'dark system null');
+  await page.evaluate(() => document.querySelectorAll('.tri-light button').forEach((b) => b.setAttribute('aria-pressed', 'false')));
+  await page.waitForTimeout(300);
+  const fills = await page.evaluate(() =>
+    [...document.querySelectorAll('.tri-light button')].map((b) => getComputedStyle(b).backgroundColor !== 'rgba(0, 0, 0, 0)').join(',')
+  );
+  assert.strictEqual(fills, 'true,false,false,false', 'the selected look comes from the <html> attributes');
+
+  // data-storage="local": a pick lasts in a new tab and reaches the tabs already open.
+  const other = await ctx.newPage();
+  await other.goto(fixture);
+  await page.click('.tri-light button[data-choice="light"]');
+  await page.click('.tri-light button[data-contrast-toggle]');
+  assert.strictEqual(await attrs(other), 'light light more');
+  assert.strictEqual(await pressed(other), 'light,contrast');
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem('fixture-theme')), 'light');
+  const third = await ctx.newPage();
+  await third.goto(fixture);
+  assert.strictEqual(await attrs(third), 'light light more');
+  // Junk in storage is ignored.
+  await third.evaluate(() => { localStorage.setItem('fixture-theme', '"><script>'); localStorage.setItem('fixture-contrast', 'x'); });
+  await third.reload();
+  assert.strictEqual(await attrs(third), 'dark system null');
+  await ctx.close();
+
+  // A browser with no matchMedia, and one that blocks storage, still gets working buttons.
+  ctx = await browser.newContext({ colorScheme: 'dark', viewport: { width: 900, height: 700 } });
+  page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.addInitScript(() => {
+    delete window.matchMedia;
+    window.matchMedia = undefined;
+    Object.defineProperty(window, 'sessionStorage', { get() { throw new Error('blocked'); } });
+  });
+  await page.goto(url);
+  assert.strictEqual(await attrs(page), 'light system null');
+  await page.click('.tri-light button[data-choice="dark"]');
+  assert.strictEqual(await attrs(page), 'dark dark null');
+  await page.click('.tri-light button[data-contrast-toggle]');
+  assert.strictEqual(await attrs(page), 'dark dark more');
+  // Loading the script a second time changes nothing.
+  await page.addScriptTag({ url: 'file://' + path.join(__dirname, '..', 'tri-light.js') });
+  assert.strictEqual(await attrs(page), 'dark dark more');
+  assert.strictEqual(await page.locator('.tri-light button').count(), 4);
   await ctx.close();
   await browser.close();
 

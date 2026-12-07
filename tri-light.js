@@ -2,9 +2,14 @@
 (function () {
   'use strict';
 
+  // Loaded twice (for example once inline and once from a file): the first copy stays in charge.
+  if (window.triLight) return;
+  var VERSION = '1.0.0';
+
   // Load this file with a plain <script src> in <head>, with no "defer" or "async", so the theme is set
   // before the first paint and a dark page never flashes light.
-  var script = document.currentScript;
+  // document.currentScript is missing when the file is loaded as a module, so fall back to finding the tag.
+  var script = document.currentScript || document.querySelector('script[data-tri-light-options], script[src*="tri-light"]');
   var opts = (script && script.dataset) || {};
   var root = document.documentElement;
 
@@ -30,17 +35,31 @@
     } catch (e) {}
   }
 
-  var darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
-  var contrastQuery = window.matchMedia('(prefers-contrast: more)');
+  // A browser without matchMedia, or one that rejects a query, is treated as a light device with no
+  // contrast setting. The buttons still work.
+  function media(query) {
+    try {
+      var list = window.matchMedia(query);
+      if (list) return list;
+    } catch (e) {}
+    return { matches: false };
+  }
+  var darkQuery = media('(prefers-color-scheme: dark)');
+  var contrastQuery = media('(prefers-contrast: more)');
   // At this width and below, tri-light.css shows only the selected one of the three theme buttons.
-  var narrowQuery = window.matchMedia('(max-width: ' + (parseInt(opts.cycleBelow, 10) || 340) + 'px)');
+  var narrowQuery = media('(max-width: ' + (parseInt(opts.cycleBelow, 10) || 340) + 'px)');
 
   // The visitor's picks. "system" follows the device's light or dark setting. For contrast, null follows
-  // the device's "increase contrast" setting, and "more" or "normal" is a pick.
-  var choice = read(THEME_KEY);
-  if (choice !== 'light' && choice !== 'dark') choice = 'system';
-  var contrastChoice = read(CONTRAST_KEY);
-  if (contrastChoice !== 'more' && contrastChoice !== 'normal') contrastChoice = null;
+  // the device's "increase contrast" setting, and "more" or "normal" is a pick. Anything else found in
+  // storage is ignored.
+  var choice, contrastChoice;
+  function load() {
+    choice = read(THEME_KEY);
+    if (choice !== 'light' && choice !== 'dark') choice = 'system';
+    contrastChoice = read(CONTRAST_KEY);
+    if (contrastChoice !== 'more' && contrastChoice !== 'normal') contrastChoice = null;
+  }
+  load();
 
   function theme() {
     return choice === 'system' ? (darkQuery.matches ? 'dark' : 'light') : choice;
@@ -173,7 +192,7 @@
     var next = pressed.getAttribute('data-choice');
     if (!next) return;
     // On the narrowest screens only the selected theme button shows, so pressing it moves to the next one.
-    if (pressed.getAttribute('aria-pressed') === 'true' && narrowQuery.matches) {
+    if (next === choice && narrowQuery.matches) {
       next = { system: 'light', light: 'dark', dark: 'system' }[next];
     }
     setChoice(next);
@@ -188,11 +207,26 @@
   watch(darkQuery, function () { return choice === 'system'; });
   watch(contrastQuery, function () { return contrastChoice === null; });
 
+  // A page brought back by the Back button is shown as it was left, so pick up a choice made since.
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted || !store) return;
+    load();
+    apply();
+  });
+  // With data-storage="local", a pick in one tab reaches the other open tabs.
+  window.addEventListener('storage', function (event) {
+    if (!store || event.storageArea !== store) return;
+    if (event.key !== null && event.key !== THEME_KEY && event.key !== CONTRAST_KEY) return;
+    load();
+    announce(apply());
+  });
+
   apply();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
   else mount();
 
   window.triLight = {
+    version: VERSION,
     get: state,
     set: setChoice,
     setContrast: setContrast,

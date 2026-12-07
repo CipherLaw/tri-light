@@ -7,13 +7,13 @@ A small theme switch for websites: three round buttons for **match the device**,
 - Sets the theme before first paint, so a dark page never flashes light.
 - A pick lasts for the browser tab by default. That can be changed to last longer, or not at all.
 - On very narrow screens the three theme buttons fold into one that cycles.
-- No dependencies and no build step. One script (about 3 KB gzipped) and one stylesheet.
+- No dependencies and no build step. One script (under 4 KB gzipped) and one stylesheet.
 
 Open `index.html` in a browser to try it.
 
 ## Setup
 
-Copy `tri-light.js` and `tri-light.css` into your site, then:
+Copy `tri-light.js` and `tri-light.css` from a [tagged release](https://github.com/CipherLaw/tri-light/tags) into your site, then:
 
 ```html
 <head>
@@ -109,7 +109,11 @@ The button labels are English by default. Change them on the element:
   data-label-contrast="Contraste élevé"></div>
 ```
 
-Or write the buttons yourself. An element that already holds buttons is left as it is; the script only wires them up. Theme buttons need `data-choice`, and the contrast button needs `data-contrast-toggle`:
+### Buttons in your HTML
+
+`<div data-tri-light></div>` is filled in when the page has loaded, so on a slow page the buttons can appear a moment after the rest. To have them there from the first paint, paste the contents of `tri-light.html` into your page in its place, or include that file from your site generator. It is the same four buttons, written out. The selected look comes from the attributes on `<html>`, so it is right from the first paint too.
+
+You can also write your own buttons. An element that already holds buttons is left as it is; the script only wires them up. Theme buttons need `data-choice`, and the contrast button needs `data-contrast-toggle`:
 
 ```html
 <div class="tri-light" role="group" aria-label="Appearance">
@@ -129,15 +133,35 @@ triLight.get();              // { choice: 'system', theme: 'dark', contrast: 'no
 triLight.set('dark');        // 'system', 'light' or 'dark'
 triLight.setContrast(true);  // true or false; null goes back to following the device
 triLight.mount();            // fill any <div data-tri-light> added after the page loaded
+triLight.version;            // '1.0.0'
 
 document.addEventListener('tri-light:change', (event) => {
   console.log(event.detail); // same shape as triLight.get()
 });
 ```
 
+## Content Security Policy
+
+tri-light adds no inline styles and loads nothing from the network, so it works under `style-src 'self'` and `script-src 'self'`. If you paste the script inline to save a request, allow it by hash or nonce in the usual way; options still go on that `<script>` tag as `data-` attributes. Under Trusted Types, use the written-out buttons from `tri-light.html`, because filling an empty `<div data-tri-light>` sets `innerHTML`.
+
+## What it does when things go wrong
+
+- Storage blocked or full: the buttons still work, and the pick lasts until the page is left.
+- Unexpected values in storage: ignored.
+- No `matchMedia`: treated as a light device with no contrast setting.
+- No JavaScript: your `prefers-color-scheme` rule still follows the device. The buttons do nothing, so you may want to hide them with a `<noscript>` style.
+- Script loaded twice: the first copy stays in charge.
+- A page brought back with the Back button picks up a choice made on a later page.
+- With `data-storage="local"`, a pick in one tab reaches the other open tabs.
+- Windows contrast themes (`forced-colors`): the selected buttons use the system highlight colors.
+
+## Releases
+
+Releases are tagged (`v1.0.0`, `v1.1.0` and so on) and `triLight.version` reports the one in use. Copy the files from a tag, or pin a tag or commit if you fetch them in a build. Do not load them from this repository at run time.
+
 ## Checks
 
-`node test/check.cjs` drives the demo page in Chromium with [Playwright](https://playwright.dev) and checks the behavior and the demo colors.
+`npm install`, then `npm test`, drives the demo page in Chromium with [Playwright](https://playwright.dev) and checks the behavior and the demo colors.
 
 ## Where it came from
 

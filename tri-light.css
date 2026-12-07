@@ -15,7 +15,7 @@
 .tri-light {
   --tl-ink-used: var(--tl-ink, CanvasText);
   --tl-bg-used: var(--tl-bg, Canvas);
-  --tl-muted-used: var(--tl-muted, color-mix(in srgb, CanvasText 62%, Canvas));
+  --tl-muted-used: var(--tl-muted, GrayText);
   --tl-accent-used: var(--tl-accent, Highlight);
   display: inline-flex;
   gap: 8px;
@@ -28,15 +28,25 @@
   place-items: center;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--tl-muted-used) 70%, var(--tl-bg-used));
+  border: 1px solid var(--tl-muted-used);
   background: transparent;
   color: var(--tl-muted-used);
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
+/* Softer at rest where the browser can mix colors; older browsers keep the plain colors above. */
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  .tri-light { --tl-muted-used: var(--tl-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
+  .tri-light button { border-color: color-mix(in srgb, var(--tl-muted-used) 70%, var(--tl-bg-used)); }
+}
 .tri-light button svg { width: 16px; height: 16px; }
 .tri-light button:hover { border-color: var(--tl-ink-used); color: var(--tl-ink-used); }
-.tri-light button[aria-pressed="true"] {
+/* The selected look is read from the attributes the script sets on <html>, so it is right from the
+   first paint, before the buttons themselves have been wired up. */
+:root[data-theme-choice="system"] .tri-light button[data-choice="system"],
+:root[data-theme-choice="light"] .tri-light button[data-choice="light"],
+:root[data-theme-choice="dark"] .tri-light button[data-choice="dark"],
+:root[data-contrast="more"] .tri-light button[data-contrast-toggle] {
   background: var(--tl-ink-used);
   border-color: var(--tl-ink-used);
   color: var(--tl-bg-used);
@@ -66,7 +76,21 @@
 /* The narrowest phones: one button for device, light or dark, which cycles when pressed, plus high
    contrast. If you change this width, set the same number in data-cycle-below on the script tag. */
 @media (max-width: 340px) {
-  .tri-light button[data-choice][aria-pressed="false"] { display: none; }
+  :root[data-theme-choice="system"] .tri-light button[data-choice]:not([data-choice="system"]),
+  :root[data-theme-choice="light"] .tri-light button[data-choice]:not([data-choice="light"]),
+  :root[data-theme-choice="dark"] .tri-light button[data-choice]:not([data-choice="dark"]) { display: none; }
+}
+/* Windows contrast themes replace page colors, so mark the selected buttons with the system's own. */
+@media (forced-colors: active) {
+  :root[data-theme-choice="system"] .tri-light button[data-choice="system"],
+  :root[data-theme-choice="light"] .tri-light button[data-choice="light"],
+  :root[data-theme-choice="dark"] .tri-light button[data-choice="dark"],
+  :root[data-contrast="more"] .tri-light button[data-contrast-toggle] {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .tri-light button { transition: none; }
