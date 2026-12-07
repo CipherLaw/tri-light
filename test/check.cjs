@@ -1,0 +1,136 @@
+// Browser check for tri-light. Run: node test/check.cjs  (needs Playwright with Chromium)
+const { chromium } = require('playwright');
+const path = require('path');
+const assert = require('assert');
+
+const url = 'file://' + path.join(__dirname, '..', 'index.html');
+const attrs = async (page) => {
+  await page.waitForTimeout(60); // media-query change events arrive a moment after emulateMedia
+  return page.evaluate(() => {
+    const r = document.documentElement;
+    return [r.getAttribute('data-theme'), r.getAttribute('data-theme-choice'), String(r.getAttribute('data-contrast'))].join(' ');
+  });
+};
+const pressed = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.tri-light button')]
+      .filter((b) => b.getAttribute('aria-pressed') === 'true')
+      .map((b) => b.getAttribute('data-choice') || 'contrast')
+      .join(',')
+  );
+const metaColor = (page) => page.evaluate(() => document.querySelector('meta[name="theme-color"]').content);
+
+// WCAG contrast ratio between two hex colors.
+function ratio(a, b) {
+  const lum = (hex) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const errors = [];
+
+  // Follows the device, and keeps following it.
+  let ctx = await browser.newContext({ colorScheme: 'light', viewport: { width: 900, height: 700 } });
+  let page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(url);
+  assert.strictEqual(await attrs(page), 'light system null');
+  assert.strictEqual(await pressed(page), 'system');
+  assert.strictEqual(await page.locator('.tri-light button').count(), 4);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  assert.strictEqual(await attrs(page), 'dark system null');
+  assert.strictEqual(await metaColor(page), '#101114');
+
+  // A pick overrides the device and survives a reload in the same tab.
+  await page.click('.tri-light button[data-choice="light"]');
+  assert.strictEqual(await attrs(page), 'light light null');
+  await page.reload();
+  assert.strictEqual(await attrs(page), 'light light null');
+  assert.strictEqual(await pressed(page), 'light');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  assert.strictEqual(await attrs(page), 'light light null', 'a pick ignores the device');
+
+  // High contrast is a separate switch over either theme.
+  await page.click('.tri-light button[data-contrast-toggle]');
+  assert.strictEqual(await attrs(page), 'light light more');
+  assert.strictEqual(await pressed(page), 'light,contrast');
+  assert.strictEqual(await metaColor(page), '#FFFFFF');
+  await page.click('.tri-light button[data-choice="dark"]');
+  assert.strictEqual(await attrs(page), 'dark dark more');
+  assert.strictEqual(await metaColor(page), '#000000');
+  await page.reload();
+  assert.strictEqual(await attrs(page), 'dark dark more');
+
+  // Back to the device; the script API and the change event.
+  await page.click('.tri-light button[data-choice="system"]');
+  assert.strictEqual(await attrs(page), 'dark system more');
+  await page.evaluate(() => window.triLight.setContrast(false));
+  assert.strictEqual(await attrs(page), 'dark system null');
+  assert.strictEqual(await page.textContent('#s-theme'), 'dark');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(__dirname, 'shot-dark.png') });
+  await page.evaluate(() => { window.triLight.set('light'); window.triLight.setContrast(true); });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(__dirname, 'shot-light-contrast.png') });
+
+  // A new tab forgets the pick.
+  const page2 = await ctx.newPage();
+  await page2.goto(url);
+  assert.strictEqual(await attrs(page2), 'light system null');
+  await ctx.close();
+
+  // A device that asks for more contrast starts in high contrast; a pick turns it off.
+  ctx = await browser.newContext({ colorScheme: 'light', contrast: 'more', viewport: { width: 900, height: 700 } });
+  page = await ctx.newPage();
+  await page.goto(url);
+  assert.strictEqual(await attrs(page), 'light system more');
+  await page.click('.tri-light button[data-contrast-toggle]');
+  assert.strictEqual(await attrs(page), 'light system null');
+  await page.reload();
+  assert.strictEqual(await attrs(page), 'light system null');
+  await ctx.close();
+
+  // Narrow screens: one theme button that cycles, plus contrast.
+  ctx = await browser.newContext({ colorScheme: 'light', viewport: { width: 320, height: 600 } });
+  page = await ctx.newPage();
+  await page.goto(url);
+  const visible = () => page.locator('.tri-light button:visible').count();
+  assert.strictEqual(await visible(), 2);
+  for (const want of ['light', 'dark', 'system']) {
+    await page.click('.tri-light button[data-choice][aria-pressed="true"]');
+    assert.strictEqual(await pressed(page), want);
+    assert.strictEqual(await visible(), 2);
+  }
+  await ctx.close();
+  await browser.close();
+
+  assert.deepStrictEqual(errors, []);
+
+  // The demo palette: text colors against the page and the panel.
+  const looks = {
+    light: { bg: '#F6F5F1', panel: '#FFFFFF', ink: '#16181D', muted: '#565B66', accent: '#0B57D0', min: 4.5 },
+    dark: { bg: '#101114', panel: '#181A1F', ink: '#F2F2EE', muted: '#B4B8C2', accent: '#9CC0FF', min: 7 },
+    'light contrast': { bg: '#FFFFFF', panel: '#FFFFFF', ink: '#000000', muted: '#2B2E36', accent: '#0A2F9E', min: 9 },
+    'dark contrast': { bg: '#000000', panel: '#000000', ink: '#FFFFFF', muted: '#D8DBE2', accent: '#BCD2FF', min: 9 },
+  };
+  for (const [name, c] of Object.entries(looks)) {
+    for (const text of ['ink', 'muted', 'accent']) {
+      for (const ground of ['bg', 'panel']) {
+        const r = ratio(c[text], c[ground]);
+        console.log(`${name}: ${text} on ${ground} ${r.toFixed(2)}`);
+        assert.ok(r >= c.min, `${name}: ${text} on ${ground} is ${r.toFixed(2)}, needs ${c.min}`);
+      }
+    }
+  }
+  console.log('All checks passed.');
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

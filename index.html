@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>tri-light demo</title>
+
+  <!-- 1. The script goes in <head> with no "defer" or "async", so the theme is set before first paint. -->
+  <script
+    src="tri-light.js"
+    data-color-light="#F6F5F1"
+    data-color-dark="#101114"
+    data-color-light-contrast="#FFFFFF"
+    data-color-dark-contrast="#000000"
+  ></script>
+  <!-- 2. The button styles. -->
+  <link rel="stylesheet" href="tri-light.css" />
+
+  <!-- 3. Your own colors, one set for each of the four looks. -->
+  <style>
+    :root {
+      --bg: #F6F5F1; --panel: #FFFFFF; --ink: #16181D; --muted: #565B66; --line: #D9D7CF; --accent: #0B57D0;
+    }
+    /* Without JavaScript the page still follows the device. */
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #101114; --panel: #181A1F; --ink: #F2F2EE; --muted: #B4B8C2; --line: #34373F; --accent: #9CC0FF;
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: #101114; --panel: #181A1F; --ink: #F2F2EE; --muted: #B4B8C2; --line: #34373F; --accent: #9CC0FF;
+    }
+    /* High contrast works over light and over dark. */
+    :root[data-contrast="more"] {
+      --bg: #FFFFFF; --panel: #FFFFFF; --ink: #000000; --muted: #2B2E36; --line: #5A5E69; --accent: #0A2F9E;
+    }
+    :root[data-contrast="more"][data-theme="dark"] {
+      --bg: #000000; --panel: #000000; --ink: #FFFFFF; --muted: #D8DBE2; --line: #8A8F9C; --accent: #BCD2FF;
+    }
+    :root[data-contrast="more"] a { text-decoration-thickness: 2px; }
+
+    /* Hand the same colors to the buttons. */
+    .tri-light { --tl-ink: var(--ink); --tl-bg: var(--bg); --tl-muted: var(--muted); --tl-accent: var(--accent); }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    header strong { font-size: 17px; letter-spacing: 0.01em; }
+    header .tri-light { margin-left: auto; }
+    main { max-width: 720px; margin: 0 auto; padding: 28px 20px 60px; }
+    h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
+    p { margin: 0 0 14px; }
+    .muted { color: var(--muted); }
+    a { color: var(--accent); }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin: 22px 0;
+    }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }
+    dt { color: var(--muted); }
+    dd { margin: 0; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+    code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.92em; }
+    ul { padding-left: 20px; margin: 0 0 14px; }
+    li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>tri-light</strong>
+    <!-- 4. The buttons appear wherever you put this element. -->
+    <div data-tri-light></div>
+  </header>
+
+  <main>
+    <h1>Three themes and a contrast switch</h1>
+    <p class="muted">Press the buttons at the top right, or change your device's appearance setting while this page is open.</p>
+
+    <div class="panel">
+      <dl>
+        <dt>Your pick</dt><dd id="s-choice"></dd>
+        <dt>Theme showing</dt><dd id="s-theme"></dd>
+        <dt>Contrast</dt><dd id="s-contrast"></dd>
+      </dl>
+    </div>
+
+    <ul>
+      <li>The monitor follows the device's light or dark setting, and keeps following it if that changes.</li>
+      <li>The sun and the moon override the device for this browser tab.</li>
+      <li>The half-filled circle switches high contrast on or off over either theme. It starts on when the device asks for more contrast.</li>
+      <li>Below 340 pixels wide, the three theme buttons fold into one that cycles when pressed.</li>
+    </ul>
+
+    <p>The script sets <code>data-theme</code>, <code>data-theme-choice</code> and <code>data-contrast</code> on the <code>&lt;html&gt;</code> element. Your stylesheet does the rest. See the <a href="https://github.com/CipherLaw/tri-light#readme">README</a> for setup.</p>
+  </main>
+
+  <script>
+    function show() {
+      var s = window.triLight.get();
+      document.getElementById('s-choice').textContent = s.choice;
+      document.getElementById('s-theme').textContent = s.theme;
+      document.getElementById('s-contrast').textContent = s.contrast;
+    }
+    document.addEventListener('tri-light:change', show);
+    show();
+  </script>
+</body>
+</html>

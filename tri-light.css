@@ -1,0 +1,73 @@
+/* tri-light: styles for the four round buttons. MIT license.
+
+   The buttons take their colors from four variables, which you can set anywhere above them:
+     --tl-ink     icon and border when hovered, and the fill of the selected button
+     --tl-bg      the icon color on the selected button (normally your page background)
+     --tl-muted   icon color at rest
+     --tl-accent  the keyboard focus ring
+   Left unset, they fall back to the browser's own colors for the current theme. */
+
+/* Tell the browser which theme is showing, so form controls, scrollbars and system colors match. */
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+.tri-light {
+  --tl-ink-used: var(--tl-ink, CanvasText);
+  --tl-bg-used: var(--tl-bg, Canvas);
+  --tl-muted-used: var(--tl-muted, color-mix(in srgb, CanvasText 62%, Canvas));
+  --tl-accent-used: var(--tl-accent, Highlight);
+  display: inline-flex;
+  gap: 8px;
+  flex: none;
+}
+.tri-light button {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--tl-muted-used) 70%, var(--tl-bg-used));
+  background: transparent;
+  color: var(--tl-muted-used);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.tri-light button svg { width: 16px; height: 16px; }
+.tri-light button:hover { border-color: var(--tl-ink-used); color: var(--tl-ink-used); }
+.tri-light button[aria-pressed="true"] {
+  background: var(--tl-ink-used);
+  border-color: var(--tl-ink-used);
+  color: var(--tl-bg-used);
+}
+/* A little apart from the three, since it is a separate on and off switch. */
+.tri-light button[data-contrast-toggle] { margin-left: 4px; }
+.tri-light button:focus-visible { outline: 2px solid var(--tl-accent-used); outline-offset: 2px; }
+:root[data-contrast="more"] .tri-light button { border-color: var(--tl-ink-used); }
+:root[data-contrast="more"] .tri-light button:focus-visible { outline-width: 3px; }
+
+/* Larger targets on touch screens. */
+@media (pointer: coarse) {
+  .tri-light button { width: 40px; height: 40px; }
+  .tri-light button svg { width: 18px; height: 18px; }
+}
+/* Phones: smaller and closer together. */
+@media (max-width: 520px) {
+  .tri-light { gap: 6px; }
+  .tri-light button { width: 36px; height: 36px; }
+  .tri-light button svg { width: 17px; height: 17px; }
+}
+@media (max-width: 380px) {
+  .tri-light { gap: 4px; }
+  .tri-light button { width: 32px; height: 32px; }
+  .tri-light button svg { width: 16px; height: 16px; }
+}
+/* The narrowest phones: one button for device, light or dark, which cycles when pressed, plus high
+   contrast. If you change this width, set the same number in data-cycle-below on the script tag. */
+@media (max-width: 340px) {
+  .tri-light button[data-choice][aria-pressed="false"] { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tri-light button { transition: none; }
+}
