@@ -8,6 +8,10 @@
   <!-- 1. The script goes in <head> with no "defer" or "async", so the theme is set before first paint. -->
   <script
     src="tri-light.js"
+    data-transition="fade"
+    data-sync="tabs"
+    data-shortcut-theme="t"
+    data-shortcut-contrast="c"
     data-color-light="#F6F5F1"
     data-color-dark="#101114"
     data-color-light-contrast="#FFFFFF"
@@ -101,6 +105,7 @@
       <li>The monitor follows the device's light or dark setting, and keeps following it if that changes.</li>
       <li>The sun and the moon override the device for this browser tab.</li>
       <li>The half-filled circle switches high contrast on or off over either theme. It starts on when the device asks for more contrast.</li>
+      <li>This page also turns on three extras: a short cross-fade, the <code>T</code> and <code>C</code> keys for theme and contrast, and syncing between open tabs.</li>
       <li>Below 340 pixels wide, the three theme buttons fold into one that cycles when pressed.</li>
     </ul>
 

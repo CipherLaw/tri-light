@@ -3,6 +3,7 @@ const { chromium } = require('playwright');
 const path = require('path');
 const assert = require('assert');
 const fs = require('fs');
+const crypto = require('crypto');
 
 const url = 'file://' + path.join(__dirname, '..', 'index.html');
 const attrs = async (page) => {
@@ -12,13 +13,15 @@ const attrs = async (page) => {
     return [r.getAttribute('data-theme'), r.getAttribute('data-theme-choice'), String(r.getAttribute('data-contrast'))].join(' ');
   });
 };
-const pressed = (page) =>
-  page.evaluate(() =>
+const pressed = async (page) => {
+  await page.waitForTimeout(350); // a cross-fade applies the change a frame later and briefly holds clicks
+  return page.evaluate(() =>
     [...document.querySelectorAll('.tri-light button')]
       .filter((b) => b.getAttribute('aria-pressed') === 'true')
       .map((b) => b.getAttribute('data-choice') || 'contrast')
       .join(',')
   );
+};
 const metaColor = (page) => page.evaluate(() => document.querySelector('meta[name="theme-color"]').content);
 
 // WCAG contrast ratio between two hex colors.
@@ -170,6 +173,84 @@ function ratio(a, b) {
   assert.strictEqual(await attrs(page), 'dark dark more');
   assert.strictEqual(await page.locator('.tri-light button').count(), 4);
   await ctx.close();
+
+  // Keyboard shortcuts, tab sync, the change event and the cross-fade (test/fixtures/features.html).
+  const features = 'file://' + path.join(__dirname, 'fixtures', 'features.html');
+  ctx = await browser.newContext({ colorScheme: 'light', viewport: { width: 900, height: 700 } });
+  page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.addInitScript(() => {
+    window.fades = 0;
+    const real = document.startViewTransition && document.startViewTransition.bind(document);
+    if (real) document.startViewTransition = (cb) => { window.fades++; return real(cb); };
+    window.seen = [];
+    document.addEventListener('tri-light:change', (e) => window.seen.push(e.detail.source + ':' + e.detail.theme + ':' + e.detail.contrast));
+  });
+  await page.goto(features);
+  const twin = await ctx.newPage();
+  await twin.goto(features);
+  await page.bringToFront();
+  await page.keyboard.press('t');
+  assert.strictEqual(await attrs(page), 'light light null');
+  await page.keyboard.press('t');
+  await page.waitForTimeout(400);
+  assert.strictEqual(await attrs(page), 'dark dark null');
+  await page.keyboard.press('c');
+  await page.waitForTimeout(400);
+  assert.strictEqual(await attrs(page), 'dark dark more');
+  await page.keyboard.press('Control+t');
+  await page.focus('#field');
+  await page.keyboard.type('tc');
+  assert.strictEqual(await attrs(page), 'dark dark more', 'keys typed in a field, or with Ctrl, are left alone');
+  assert.strictEqual(await page.inputValue('#field'), 'tc');
+  // The other tab followed, and keeps the pick for itself.
+  assert.strictEqual(await attrs(twin), 'dark dark more');
+  assert.strictEqual(await pressed(twin), 'dark,contrast');
+  assert.strictEqual(await twin.evaluate(() => sessionStorage.getItem('features-theme') + ' ' + sessionStorage.getItem('features-contrast')), 'dark more');
+  // Events say what caused them, and onChange can be switched off.
+  await page.evaluate(() => {
+    window.heard = 0;
+    window.off = window.triLight.onChange(() => window.heard++);
+    window.triLight.set('light');
+  });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { window.off(); window.triLight.setContrast(null); });
+  await page.waitForTimeout(400);
+  // Two changes at once are announced once, as the result.
+  await page.evaluate(() => { window.triLight.set('dark'); window.triLight.set('system'); window.triLight.set('system'); });
+  await page.waitForTimeout(400);
+  assert.strictEqual(await attrs(page), 'light system null');
+  assert.deepStrictEqual(await page.evaluate(() => window.seen),
+    ['user:light:normal', 'user:dark:normal', 'user:dark:more', 'script:light:more', 'script:light:normal', 'script:light:normal']);
+  assert.strictEqual(await page.evaluate(() => window.heard), 1);
+  // Changes that altered the look faded (four single ones and the burst); light to light did not.
+  assert.strictEqual(await page.evaluate(() => window.fades), 5);
+  assert.strictEqual(await page.evaluate(() => document.documentElement.classList.contains('tri-light-fading')), false);
+  await ctx.close();
+
+  // No cross-fade for visitors who ask for reduced motion.
+  ctx = await browser.newContext({ colorScheme: 'light', reducedMotion: 'reduce', viewport: { width: 900, height: 700 } });
+  page = await ctx.newPage();
+  await page.addInitScript(() => {
+    window.fades = 0;
+    const real = document.startViewTransition && document.startViewTransition.bind(document);
+    if (real) document.startViewTransition = (cb) => { window.fades++; return real(cb); };
+  });
+  await page.goto(features);
+  await page.click('.tri-light button[data-choice="dark"]');
+  assert.strictEqual(await attrs(page), 'dark dark null');
+  assert.strictEqual(await page.evaluate(() => window.fades), 0);
+  await ctx.close();
+
+  // The copy-and-paste CDN lines in the README carry the hashes of the files as they are now.
+  const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
+  for (const name of ['tri-light.js', 'tri-light.css']) {
+    const sri = 'sha384-' + crypto.createHash('sha384').update(fs.readFileSync(path.join(__dirname, '..', name))).digest('base64');
+    assert.ok(readme.includes(sri), `README.md needs the current hash for ${name}: ${sri}`);
+  }
+  const version = require('../package.json').version;
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', 'tri-light.js'), 'utf8').includes(`var VERSION = '${version}'`));
+  assert.ok(readme.includes(`tri-light@v${version}/`), 'README.md CDN lines need the current version');
   await browser.close();
 
   assert.deepStrictEqual(errors, []);

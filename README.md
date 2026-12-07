@@ -7,13 +7,28 @@ A small theme switch for websites: three round buttons for **match the device**,
 - Sets the theme before first paint, so a dark page never flashes light.
 - A pick lasts for the browser tab by default. That can be changed to last longer, or not at all.
 - On very narrow screens the three theme buttons fold into one that cycles.
-- No dependencies and no build step. One script (under 4 KB gzipped) and one stylesheet.
+- Optional extras: a short cross-fade, keyboard shortcuts, and syncing between open tabs.
+- Tells your page about every change, so charts, maps or code highlighting can redraw to match.
+- No dependencies and no build step. One script (under 5 KB gzipped) and one stylesheet.
 
-Open `index.html` in a browser to try it.
+Try the [live demo](https://cipherlaw.github.io/tri-light/), or open `index.html` in a browser.
+
+## Install
+
+Pick one.
+
+**Copy the files.** Take `tri-light.js` and `tri-light.css` from a [tagged release](https://github.com/CipherLaw/tri-light/tags) and serve them from your own site. This is the safest choice, since nothing outside your site can change them.
+
+**From a CDN.** These lines load version 1.1.0 from jsDelivr. The `integrity` hashes make the browser refuse the files if they are ever different from this release.
+
+```html
+<script src="https://cdn.jsdelivr.net/gh/CipherLaw/tri-light@v1.1.0/tri-light.js" integrity="sha384-UkfTc6yxoqhzVbY7qpsGDO2scoXgkKfh065A6UaOIvHfX12Rr8MWMgxOAG7HY+Ng" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/CipherLaw/tri-light@v1.1.0/tri-light.css" integrity="sha384-PsYjnOgl1hpMCZ6MfkghEpKmb3DFfo9bb4YydGouVlS4GZKwcUPWmtPlv8smX9DQ" crossorigin="anonymous" />
+```
+
+**With npm.** `npm install tri-light`, then copy or bundle `node_modules/tri-light/tri-light.js` and `tri-light.css`. TypeScript types are included. The script still belongs in `<head>` as a plain script, so it runs before first paint; importing it into a bundle that loads later brings back the flash it is there to prevent.
 
 ## Setup
-
-Copy `tri-light.js` and `tri-light.css` from a [tagged release](https://github.com/CipherLaw/tri-light/tags) into your site, then:
 
 ```html
 <head>
@@ -90,11 +105,17 @@ Options are `data-` attributes on the script tag.
 | `data-key` | `tri-light` | Prefix for the storage keys (`tri-light-theme` and `tri-light-contrast`). |
 | `data-color-light`, `data-color-dark` | none | Colors for `<meta name="theme-color">`, which tints the browser's bars on phones. |
 | `data-color-light-contrast`, `data-color-dark-contrast` | none | The same, for high contrast. |
+| `data-transition` | none | `fade` cross-fades the page for a quarter of a second or less when the visitor changes the look. It uses the browser's View Transitions, does nothing in browsers without them, and is skipped for visitors who ask for reduced motion. |
+| `data-sync` | none | `tabs` makes a pick in one tab reach the other open tabs of your site. Not needed with `data-storage="local"`, where tabs already share one pick. |
+| `data-shortcut-theme` | none | A key, such as `t`, that steps through device, light and dark. |
+| `data-shortcut-contrast` | none | A key, such as `c`, that switches high contrast. |
 | `data-cycle-below` | `340` | Width in pixels at or below which the three theme buttons fold into one. If you change it, change the matching media query at the bottom of `tri-light.css` too. |
 
 ```html
 <script src="/tri-light.js" data-storage="local" data-color-light="#F6F5F1" data-color-dark="#101114"></script>
 ```
+
+The shortcut keys are off unless you set them. They are ignored while the visitor is typing in a field and when Ctrl, Alt or Cmd is held. Single-key shortcuts can get in the way of speech input, so WCAG 2.1.4 asks that visitors be able to turn them off or change them; offer that if you switch them on.
 
 ## Labels and your own markup
 
@@ -133,12 +154,21 @@ triLight.get();              // { choice: 'system', theme: 'dark', contrast: 'no
 triLight.set('dark');        // 'system', 'light' or 'dark'
 triLight.setContrast(true);  // true or false; null goes back to following the device
 triLight.mount();            // fill any <div data-tri-light> added after the page loaded
-triLight.version;            // '1.0.1'
+triLight.version;            // '1.1.0'
 
+// Redraw anything that does not follow CSS on its own, such as a chart or a map.
+const stop = triLight.onChange((now) => {
+  chart.setTheme(now.theme);  // now is { choice, theme, contrast, source }
+});
+stop();                       // stop listening
+
+// The same thing as a DOM event.
 document.addEventListener('tri-light:change', (event) => {
-  console.log(event.detail); // same shape as triLight.get()
+  console.log(event.detail);
 });
 ```
+
+`source` says what caused the change: `user` (a button or a shortcut key), `script` (`triLight.set` and `triLight.setContrast`), `device` (the device's setting changed) or `tabs` (a pick made in another tab).
 
 ## Content Security Policy
 

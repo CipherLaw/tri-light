@@ -94,3 +94,11 @@
 @media (prefers-reduced-motion: reduce) {
   .tri-light button { transition: none; }
 }
+
+/* data-transition="fade": a short cross-fade of the whole page when the visitor changes the look. The
+   script adds this class only for that change and never when reduced motion is asked for. */
+:root.tri-light-fading::view-transition-old(root),
+:root.tri-light-fading::view-transition-new(root) {
+  animation-duration: 0.2s;
+  animation-timing-function: ease;
+}

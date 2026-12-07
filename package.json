@@ -1,12 +1,34 @@
 {
   "name": "tri-light",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "A theme switch that follows the device, with light, dark and high contrast.",
+  "keywords": ["dark mode", "theme", "theme switcher", "high contrast", "prefers-color-scheme", "prefers-contrast", "accessibility", "a11y"],
   "license": "MIT",
-  "repository": "github:CipherLaw/tri-light",
+  "author": "Jim Denaro",
+  "homepage": "https://github.com/CipherLaw/tri-light#readme",
+  "bugs": "https://github.com/CipherLaw/tri-light/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CipherLaw/tri-light.git"
+  },
   "main": "tri-light.js",
+  "browser": "tri-light.js",
+  "unpkg": "tri-light.js",
+  "jsdelivr": "tri-light.js",
   "style": "tri-light.css",
-  "files": ["tri-light.js", "tri-light.css", "tri-light.html"],
+  "types": "tri-light.d.ts",
+  "exports": {
+    ".": {
+      "types": "./tri-light.d.ts",
+      "default": "./tri-light.js"
+    },
+    "./tri-light.js": "./tri-light.js",
+    "./tri-light.css": "./tri-light.css",
+    "./tri-light.html": "./tri-light.html",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": true,
+  "files": ["tri-light.js", "tri-light.css", "tri-light.html", "tri-light.d.ts"],
   "scripts": {
     "test": "node test/check.cjs"
   },

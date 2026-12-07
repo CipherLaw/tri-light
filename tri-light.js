@@ -4,7 +4,7 @@
 
   // Loaded twice (for example once inline and once from a file): the first copy stays in charge.
   if (window.triLight) return;
-  var VERSION = '1.0.1';
+  var VERSION = '1.1.0';
 
   // Load this file with a plain <script src> in <head>, with no "defer" or "async", so the theme is set
   // before the first paint and a dark page never flashes light.
@@ -47,6 +47,7 @@
   var darkQuery = media('(prefers-color-scheme: dark)');
   var contrastQuery = media('(prefers-contrast: more)');
   // At this width and below, tri-light.css shows only the selected one of the three theme buttons.
+  var calmQuery = media('(prefers-reduced-motion: reduce)');
   var narrowQuery = media('(max-width: ' + (parseInt(opts.cycleBelow, 10) || 340) + 'px)');
 
   // The visitor's picks. "system" follows the device's light or dark setting. For contrast, null follows
@@ -110,7 +111,12 @@
     return now;
   }
 
-  function announce(now) {
+  // Tells the page about a change, so charts, maps or code highlighting can redraw to match:
+  //   document.addEventListener('tri-light:change', function (event) { event.detail.theme ... });
+  // detail.source says what caused it: "user" (a button or shortcut), "script" (triLight.set and
+  // triLight.setContrast), "device" (the device's setting changed) or "tabs" (a pick in another tab).
+  function announce(now, source) {
+    now.source = source;
     var event;
     try {
       event = new CustomEvent('tri-light:change', { detail: now });
@@ -120,19 +126,86 @@
     document.dispatchEvent(event);
   }
 
-  function setChoice(next) {
+  // Shows the current picks and announces them. With data-transition="fade", a change the visitor made
+  // cross-fades where the browser has View Transitions, unless they have asked for reduced motion.
+  var shown = null;
+  var told = null;
+  var fading = 0;
+  function commit(source) {
+    var next = state();
+    var visible = !shown || shown.theme !== next.theme || shown.contrast !== next.contrast;
+    var ran = false;
+    // A cross-fade starts a frame later, so two changes in quick succession can land together: the
+    // page then hears about the result once.
+    var run = function () {
+      ran = true;
+      shown = apply();
+      var mark = shown.choice + ' ' + shown.theme + ' ' + shown.contrast;
+      if (mark === told) return;
+      told = mark;
+      announce(state(), source);
+    };
+    var fade = opts.transition === 'fade' && visible && (source === 'user' || source === 'script') &&
+      typeof document.startViewTransition === 'function' && !calmQuery.matches && !document.hidden;
+    if (!fade) return run();
+    try {
+      // tri-light.css shortens the cross-fade while this class is on <html>.
+      root.classList.add('tri-light-fading');
+      fading++;
+      var done = function () { if (--fading < 1) { fading = 0; root.classList.remove('tri-light-fading'); } };
+      var transition = document.startViewTransition(run);
+      transition.finished.then(done, done);
+      // A newer change skips this cross-fade, which rejects "ready". That is expected, so keep it quiet.
+      if (transition.ready) transition.ready.then(null, function () {});
+    } catch (e) {
+      fading = 0;
+      root.classList.remove('tri-light-fading');
+      if (!ran) run();
+    }
+  }
+
+  // data-sync="tabs": a pick in one tab reaches the other open tabs of the site, even though each tab
+  // keeps its own pick. (With data-storage="local" the tabs already share one pick.)
+  var channel = null;
+  try {
+    if (opts.sync === 'tabs' && opts.storage !== 'local' && window.BroadcastChannel) {
+      channel = new BroadcastChannel(prefix + '-sync');
+      channel.onmessage = function (event) {
+        var data = event.data || {};
+        if (data.choice !== 'light' && data.choice !== 'dark' && data.choice !== 'system') return;
+        if (data.contrast !== 'more' && data.contrast !== 'normal' && data.contrast !== null) return;
+        choice = data.choice;
+        contrastChoice = data.contrast;
+        write(THEME_KEY, choice === 'system' ? null : choice);
+        write(CONTRAST_KEY, contrastChoice);
+        commit('tabs');
+      };
+    }
+  } catch (e) {
+    channel = null;
+  }
+  function share() {
+    try {
+      if (channel) channel.postMessage({ choice: choice, contrast: contrastChoice });
+    } catch (e) {}
+  }
+
+  function setChoice(next, source) {
     if (next !== 'light' && next !== 'dark' && next !== 'system') return;
     choice = next;
     write(THEME_KEY, next === 'system' ? null : next);
-    announce(apply());
+    share();
+    commit(source === 'user' ? 'user' : 'script');
   }
 
   // true or false is a pick; null goes back to following the device.
-  function setContrast(more) {
+  function setContrast(more, source) {
     contrastChoice = more === null || more === undefined ? null : more ? 'more' : 'normal';
     write(CONTRAST_KEY, contrastChoice);
-    announce(apply());
+    share();
+    commit(source === 'user' ? 'user' : 'script');
   }
+  var NEXT = { system: 'light', light: 'dark', dark: 'system' };
 
   var ICONS = {
     system:
@@ -186,20 +259,35 @@
     var pressed = target && target.closest ? target.closest('.tri-light button') : null;
     if (!pressed) return;
     if (pressed.hasAttribute('data-contrast-toggle')) {
-      setContrast(!highContrast());
+      setContrast(!highContrast(), 'user');
       return;
     }
     var next = pressed.getAttribute('data-choice');
     if (!next) return;
     // On the narrowest screens only the selected theme button shows, so pressing it moves to the next one.
-    if (next === choice && narrowQuery.matches) {
-      next = { system: 'light', light: 'dark', dark: 'system' }[next];
-    }
-    setChoice(next);
+    if (next === choice && narrowQuery.matches) next = NEXT[next];
+    setChoice(next, 'user');
   });
 
+  // Optional keys: data-shortcut-theme="t" steps through device, light and dark, and
+  // data-shortcut-contrast="c" switches high contrast. Off unless set. Ignored while typing in a field,
+  // and when Ctrl, Alt or Cmd is held.
+  var themeKey = (opts.shortcutTheme || '').toLowerCase();
+  var contrastKey = (opts.shortcutContrast || '').toLowerCase();
+  if (themeKey || contrastKey) {
+    document.addEventListener('keydown', function (event) {
+      if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      var el = event.target;
+      if (el && el.nodeType === 1 && (el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName))) return;
+      var key = (event.key || '').toLowerCase();
+      if (!key) return;
+      if (key === themeKey) setChoice(NEXT[choice], 'user');
+      else if (key === contrastKey) setContrast(!highContrast(), 'user');
+    });
+  }
+
   function watch(query, relevant) {
-    var onChange = function () { if (relevant()) announce(apply()); };
+    var onChange = function () { if (relevant()) commit('device'); };
     if (query.addEventListener) query.addEventListener('change', onChange);
     else if (query.addListener) query.addListener(onChange);
   }
@@ -211,25 +299,32 @@
   window.addEventListener('pageshow', function (event) {
     if (!event.persisted || !store) return;
     load();
-    apply();
+    shown = apply();
   });
   // With data-storage="local", a pick in one tab reaches the other open tabs.
   window.addEventListener('storage', function (event) {
     if (!store || event.storageArea !== store) return;
     if (event.key !== null && event.key !== THEME_KEY && event.key !== CONTRAST_KEY) return;
     load();
-    announce(apply());
+    commit('tabs');
   });
 
-  apply();
+  shown = apply();
+  told = shown.choice + ' ' + shown.theme + ' ' + shown.contrast;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
   else mount();
 
   window.triLight = {
     version: VERSION,
     get: state,
-    set: setChoice,
-    setContrast: setContrast,
+    set: function (next) { setChoice(next); },
+    setContrast: function (more) { setContrast(more); },
+    // triLight.onChange(function (now) { ... }) calls back on every change and returns a function that stops it.
+    onChange: function (listener) {
+      var handler = function (event) { listener(event.detail); };
+      document.addEventListener('tri-light:change', handler);
+      return function () { document.removeEventListener('tri-light:change', handler); };
+    },
     mount: mount
   };
 })();
