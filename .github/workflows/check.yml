@@ -16,3 +16,28 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm test
+
+  # When the checks pass on main and package.json carries a version with no tag yet, tag it.
+  # Sites that vendor tri-light follow these tags.
+  tag:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag the version if it is new
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          file="$(sed -n "s/.*var VERSION = '\(.*\)';.*/\1/p" tri-light.js)"
+          if [ "v$file" != "$version" ]; then
+            echo "package.json says $version but tri-light.js says v$file" >&2
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null; then
+            echo "$version is already tagged"
+          else
+            git tag "$version"
+            git push origin "$version"
+          fi
